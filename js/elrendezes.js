@@ -201,6 +201,27 @@
     }
   }
 
+  // A más elem mellé rögzített elemek nem foglalnak helyet a sorokban: a számolásból
+  // kimaradnak, a belőlük induló nyilakat pedig úgy vesszük, mintha a gazdájukból indulnának.
+  function withoutSides(doc, labels) {
+    if (!doc.nodes.some((n) => n.beside)) return { core: doc, coreLabels: labels };
+    const by = new Map(doc.nodes.map((n) => [n.id, n]));
+    const root = (id) => { let n = by.get(id); while (n.beside) n = by.get(n.beside.id); return n.id; };
+    const own = [], moved = [];
+    doc.edges.forEach((e, i) => {
+      if (by.get(e.to).beside) return;
+      if (!by.get(e.from).beside) own.push([e, labels[i]]);
+      else if (root(e.from) !== e.to) moved.push([{ ...e, from: root(e.from) }, null]);
+    });
+    const edges = own.concat(moved);
+    const nodes = doc.nodes.filter((n) => !n.beside);
+    const used = (g) => nodes.some((n) => n.group === g.index) || doc.groups.some((c) => c.parent === g.index && used(c));
+    return {
+      core: { meta: doc.meta, nodes, edges: edges.map((x) => x[0]), groups: doc.groups.map((g) => ({ ...g, empty: !used(g) })) },
+      coreLabels: edges.map((x) => x[1]),
+    };
+  }
+
   // ---- Nyilak útja --------------------------------------------------------
 
   const GAP = 20; // ennyire távolodik el a nyíl az elemtől, mielőtt fordulna
@@ -455,15 +476,30 @@
       return { lines: t.lines, w: even(t.w + 12), h: t.lines.length * 17 + 4, fs: LABEL_FS, lh: 17 };
     });
 
-    const sig = JSON.stringify([doc.meta.dir, doc.nodes.map((n) => [n.id, sizes.get(n.id).w, sizes.get(n.id).h, n.group]),
-      doc.edges.map((e, i) => [e.from, e.to, labels[i] && labels[i].w, labels[i] && labels[i].h]), doc.groups.map((g) => [g.parent, g.empty])]);
-    if (cache.sig !== sig) { cache.pos = doc.nodes.length ? place(doc, sizes, labels) : new Map(); cache.sig = sig; }
+    const { core, coreLabels } = withoutSides(doc, labels);
+    const sig = JSON.stringify([doc.meta.dir, core.nodes.map((n) => [n.id, sizes.get(n.id).w, sizes.get(n.id).h, n.group]),
+      core.edges.map((e, i) => [e.from, e.to, coreLabels[i] && coreLabels[i].w, coreLabels[i] && coreLabels[i].h]), core.groups.map((g) => [g.parent, g.empty])]);
+    if (cache.sig !== sig) { cache.pos = core.nodes.length ? place(core, sizes, coreLabels) : new Map(); cache.sig = sig; }
 
     const boxes = new Map();
-    for (const n of doc.nodes) {
-      const p = { ...cache.pos.get(n.id) };
+    const put = (n, p) => {
       if (n.props['hely']) [p.x, p.y] = n.props['hely'].split(',').map(Number);
       boxes.set(n.id, { node: n, ...sizes.get(n.id), ...p });
+    };
+    for (const n of core.nodes) put(n, { ...cache.pos.get(n.id) });
+    // a rögzítettek sorban, mindig a gazdájuk után; ha az útjukban van valami, kijjebb csúsznak
+    for (let rest = doc.nodes.filter((n) => n.beside); rest.length;) {
+      const wait = [];
+      for (const n of rest) {
+        const a = boxes.get(n.beside.id), s = sizes.get(n.id), { dx, dy } = n.beside;
+        if (!a) { wait.push(n); continue; }
+        const p = { x: a.x + dx, y: a.y + dy };
+        const flat = Math.abs(dx) / (a.w + s.w) >= Math.abs(dy) / (a.h + s.h);
+        const clash = () => [...boxes.values()].some((o) => Math.abs(o.x - p.x) < (o.w + s.w) / 2 + 8 && Math.abs(o.y - p.y) < (o.h + s.h) / 2 + 8);
+        for (let k = 0; k < 200 && clash(); k++) { if (flat) p.x += dx < 0 ? -10 : 10; else p.y += dy < 0 ? -10 : 10; }
+        put(n, p);
+      }
+      rest = wait;
     }
 
     // csoportok kerete belülről kifelé

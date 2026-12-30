@@ -174,7 +174,10 @@
         const s = rec.stmt;
         if (!s) continue;
         if (s.kind === 'decl' && gone.has(s.id)) L.splice(L.indexOf(rec), 1);
-        else if (s.kind === 'refs') dropRefs(L, rec, gone);
+        else if (s.kind === 'decl' && s.props['mellett'] && gone.has(s.props['mellett'].split(',')[0])) {
+          delete s.props['mellett']; // nincs már mihez igazodnia
+          rewrite(rec);
+        } else if (s.kind === 'refs') dropRefs(L, rec, gone);
         else if (s.kind === 'edges' && (gone.has(s.from) || s.links.some((l) => gone.has(l.to)))) {
           replaceEdges(L, rec, s, (_, from, to) => !gone.has(from) && !gone.has(to));
         }
@@ -300,7 +303,11 @@
 
   /** Minden kézzel beállított hely törlése → tiszta automatikus elrendezés. */
   const clearPositions = (code) => edit(code, (L) => {
-    for (const rec of L) if (rec.stmt && rec.stmt.kind === 'decl' && rec.stmt.props['hely']) { delete rec.stmt.props['hely']; rewrite(rec); }
+    for (const rec of L) if (rec.stmt && rec.stmt.kind === 'decl' && (rec.stmt.props['hely'] || rec.stmt.props['mellett'])) {
+      delete rec.stmt.props['hely'];
+      delete rec.stmt.props['mellett'];
+      rewrite(rec);
+    }
   });
 
   FA.edit = { setNodes, addNode, addEdge, setEdge, removeEdge, removeNodes, setMeta, setGroup, addGroup, ungroup, moveToGroup, clearPositions };

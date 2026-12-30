@@ -62,6 +62,7 @@
   const dirOf = table(DIRS, (v) => v);
 
   const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+  const BESIDE = /^([\p{L}\p{N}_]+(?:[-.][\p{L}\p{N}_]+)*),(-?\d+),(-?\d+)$/u;
   const POS = /^(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)$/;
 
   // Tulajdonságok: név → { hol használható, hogyan kell érteni az értékét }
@@ -87,6 +88,11 @@
         const m = POS.exec(v);
         return m ? { value: `${Math.round(+m[1])},${Math.round(+m[2])}` } : { error: 'Így kell megadni: hely:120,80' };
       },
+    },
+    // egy másik elemhez rögzítve: melyikhez, mennyivel jobbra, mennyivel lejjebb
+    'mellett': {
+      on: 'node', alias: 'beside',
+      read: (v) => (BESIDE.test(v) ? { value: v.normalize('NFC') } : { error: 'Így kell megadni: mellett:azonosító,180,0' }),
     },
   };
   const propOf = table(PROPS, (v) => v.alias);
@@ -125,7 +131,7 @@
 
   const ID = /[\p{L}\p{N}_]+(?:[-.][\p{L}\p{N}_]+)*/uy;
   const ARROW = /<[-=]+>|↔|[-=]+>|→|--+/y;
-  const PROP = /([\p{L}_]+)[ \t]*:[ \t]*(-?\d+(?:\.\d+)?[ \t]*[,;][ \t]*-?\d+(?:\.\d+)?|#?[^\s{}"#,]+)/uy;
+  const PROP = /([\p{L}_]+)[ \t]*:[ \t]*([\p{L}\p{N}_.-]+,-?\d+,-?\d+|-?\d+(?:\.\d+)?[ \t]*[,;][ \t]*-?\d+(?:\.\d+)?|#?[^\s{}"#,]+)/uy;
 
   function tokenize(line) {
     const out = [];
@@ -402,6 +408,21 @@
       }
       const near = closest(n.id, declared);
       warn(`„${n.id}” nincs külön megadva, sima lépésként rajzolom.` + (near ? ` Nem erre gondoltál: ${near}?` : ''), n.tok);
+    }
+    // „mellett” feloldása; ha nem létező elemre vagy körbe mutat, nem vesszük figyelembe
+    for (const n of nodes.values()) {
+      n.beside = null;
+      if (!n.props['mellett']) continue;
+      const [, id, dx, dy] = BESIDE.exec(n.props['mellett']);
+      let at = nodes.get(id), ok = !!at;
+      for (const seenIds = new Set([n.id]); at && ok;) {
+        if (seenIds.has(at.id)) { ok = false; break; }
+        seenIds.add(at.id);
+        const up = at.props['mellett'] && BESIDE.exec(at.props['mellett']);
+        at = up ? nodes.get(up[1]) : null;
+      }
+      if (ok) n.beside = { id, dx: +dx, dy: +dy };
+      else { L = n.line; warn(nodes.has(id) ? 'A „mellett” körbe mutat, ezért nem veszem figyelembe.' : `A „mellett” nem létező elemre mutat: „${id}”.`); }
     }
     const seen = new Map();
     const liveEdges = edges.filter((e) => nodes.has(e.from) && nodes.has(e.to));

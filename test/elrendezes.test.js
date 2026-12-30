@@ -63,3 +63,18 @@ test('a szöveg nem tud kódot becsempészni a képbe', () => {
   const { svg } = FA.exportSvg(lay('cím: <script>x</script>\na = lépés "<img src=x onerror=1>" szín:"><b>\na -> b "</text><script>"'));
   assert.ok(!/<script|<img|<b>/.test(svg));
 });
+
+test('mellett: a gazdájával mozog, a többi elemet nem tolja el', () => {
+  const code = FA.EXAMPLES['Webáruházi rendelés'];
+  const a = lay(code);
+  const more = code + 'uj = lépés "Új" mellett:szamla,220,0\nszamla -> uj\nuj2 = lépés "Új 2" mellett:uj,0,110\nuj -> uj2\n';
+  const b = check(more, 'mellett');
+  for (const [id, n] of a.nodes) assert.deepEqual([n.x, n.y], [b.nodes.get(id).x, b.nodes.get(id).y], id);
+  check(more + 'uj2 -> kesz\n', 'mellett, visszakötve');
+  const c = lay(FA.edit.setNodes(more, { szamla: { props: { 'hely': '900,900' } } }));
+  assert.deepEqual([c.nodes.get('uj').x, c.nodes.get('uj').y, c.nodes.get('uj2').y], [1120, 900, 1010]);
+});
+
+test('mellett: foglalt helyről kijjebb csúszik', () => {
+  check('a = lépés "A"\nb = lépés "B" mellett:a,200,0\nc = lépés "C" mellett:a,200,0\nd = lépés "D" mellett:a,0,0\na -> b\na -> c', 'csúszás');
+});

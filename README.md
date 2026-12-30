@@ -10,6 +10,8 @@ Nem kell hozzá szerver, telepítés vagy regisztráció. Az ábráid a saját b
 2. A **Kérés másolása** gomb a vágólapra teszi a kérésedet a nyelv leírásával együtt. Illeszd be bármelyik AI-nak.
 3. A válaszát másold vissza az ablakba, és nyomd meg a **Kirajzolom** gombot.
 
+A **Leírás az AI-nak** gomb (itt és a súgóban) a nyelv teljes leírását mutatja, feladat nélkül. Ezt egyszer kimásolva és átadva az AI megtanulja a nyelvet, utána elég beszélgetni vele.
+
 Ugyanitt a meglévő ábrádat is módosíttathatod („A mostani módosítását”).
 
 ## Az ábrakód
@@ -40,7 +42,7 @@ csomagol -> kesz
 | Elem | `azonosító = típus "Szöveg"` |
 | Típusok | `kezdet` `vég` `lépés` `döntés` `adat` `dokumentum` `adatbázis` `alfolyamat` `kézi` `kör` `megjegyzés` |
 | Nyíl | `a -> b "felirat"`, láncolva `a -> b -> c`, oda-vissza `<->`, nyílhegy nélkül `--` |
-| Elem tulajdonságai | `szín:` `keret:` `betűszín:` `méret:kicsi\|normál\|nagy` `hely:x,y` |
+| Elem tulajdonságai | `szín:` `keret:` `betűszín:` `méret:kicsi\|normál\|nagy` `hely:x,y` `mellett:elem,x,y` |
 | Nyíl tulajdonságai | `szín:` `vonal:sima\|szaggatott\|vastag` |
 | Színek | fehér, szürke, kék, türkiz, zöld, sárga, narancs, piros, rózsaszín, lila, barna, fekete, vagy `#ffcc00` |
 | Csoport | `csoport azonosító "Név" {` … `}` |
@@ -48,7 +50,7 @@ csomagol -> kesz
 | Megjegyzés | `# ...` |
 | Sortörés szövegben | `\n` |
 
-Az elrendezést a program végzi. A `hely:` akkor kerül a kódba, amikor kézzel elhúzol egy elemet.
+Az elrendezést a program végzi. A `hely:` akkor kerül a kódba, amikor kézzel elhúzol egy elemet, a `mellett:` pedig akkor, amikor egy + gombbal egy másik elem oldalára teszel újat (ilyenkor együtt mozognak).
 
 ## Közzététel GitHub Pagesen
 

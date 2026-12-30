@@ -74,7 +74,7 @@
       <h3>1. Mondd el, mit szeretnél</h3>
       <div class="seg" role="group" aria-label="Mit csináljon az AI?"><button data-mode="new">Új ábrát</button><button data-mode="edit">A mostani módosítását</button></div>
       <textarea id="aiTask" rows="5"></textarea>
-      <button id="aiCopy" class="main">Kérés másolása</button>
+      <div class="pairs"><button id="aiCopy" class="main">Kérés másolása</button><button data-guide title="Csak a nyelv leírása, feladat nélkül">Leírás az AI-nak</button></div>
       <p class="hint">A másolt szöveg a nyelv leírását is tartalmazza, így bármelyik AI érteni fogja (Claude, ChatGPT, Gemini…). Illeszd be neki egy új beszélgetésbe.</p>
     </section>
     <section>
@@ -86,9 +86,18 @@
   </div>
 </dialog>
 
+<dialog id="guideDialog" aria-labelledby="guideTitle">
+  <form method="dialog"><button class="close" aria-label="Bezárás">×</button></form>
+  <h2 id="guideTitle">Leírás az AI-nak</h2>
+  <p class="hint">Ez megtanítja az AI-nak, hogyan működik a kód. Másold be egy beszélgetés elejére, utána már csak mondd neki, milyen ábrát szeretnél.</p>
+  <textarea id="guideText" class="mono" readonly spellcheck="false" aria-label="A teljes leírás"></textarea>
+  <button id="guideCopy" class="main">Teljes leírás másolása</button>
+</dialog>
+
 <dialog id="helpDialog" aria-labelledby="helpTitle">
   <form method="dialog"><button class="close" aria-label="Bezárás">×</button></form>
   <h2 id="helpTitle">Súgó</h2>
+  <button data-guide>Leírás az AI-nak</button>
   <div id="helpBody"></div>
 </dialog>
 

@@ -37,7 +37,7 @@ SZABÁLYOK
   }
   Csoporthoz nem köthető nyíl, csak a benne lévő elemekhez.
 - Sortörés a szövegben: \\n     Megjegyzés a kódban: # jellel kezdve
-- Az elrendezést a program végzi. "hely:x,y" tulajdonságot ne írj, de ha egy kapott kódban van, hagyd meg.
+- Az elrendezést a program végzi. "hely:" és "mellett:" tulajdonságot ne írj, de ha egy kapott kódban van, hagyd meg.
 
 JÓ TANÁCS
 - Az elemek szövege legyen rövid (2–6 szó).
@@ -65,6 +65,36 @@ keszlet -> csomagol "igen"
 keszlet -> rendel "nem"
 rendel -> keszlet vonal:szaggatott
 csomagol -> cimke -> futar -> kesz`;
+
+  // Önmagában is átadható, teljes leírás: feladat nélkül tanítja meg az AI-nak a nyelvet.
+  const GUIDE = `Megtanítok neked egy egyszerű leírónyelvet, az „ábrakódot”. Folyamatábrákat írunk le vele, a kódot pedig a Folyamatábra-készítő nevű webes program rajzolja ki.
+
+HOGYAN DOLGOZUNK
+- Én szövegesen elmondom, milyen folyamatábrát szeretnék. Te megírod hozzá a kódot.
+- A kódot bemásolom a programba, az elrendezi és kirajzolja. Te csak azt írod le, mi van az ábrán és mi mivel van összekötve.
+- Az ábrát kattintgatva is módosíthatom, ilyenkor a program átírja a kódot. Ha visszaadom neked a módosított kódot, abból dolgozz tovább: csak azt változtasd meg, amit kérek, az azonosítókat és a többi sort hagyd úgy.
+- Mindig a teljes kódot add vissza, egyetlen kódblokkban, ne csak a megváltozott sorokat.
+- Ha a folyamatból hiányzik valami fontos (például mi történik „nem” esetén), előbb kérdezz rá röviden.
+
+${SPEC.slice(SPEC.indexOf('SZABÁLYOK'))}
+
+A PÉLDA MAGYARÁZATA
+- A „start”, „keszlet” stb. azonosítók, az ábrán nem látszanak. Az ábrán az idézőjelek közti szöveg jelenik meg.
+- A „keszlet” döntésből két feliratozott nyíl indul: „igen” és „nem”.
+- A „rendel -> keszlet” nyíl visszamutat egy korábbi elemre, így készül az ismétlődés.
+- A „raktar” csoport keretet rajzol a két benne lévő elem köré.
+
+GYAKORI HIBÁK, EZEKET KERÜLD
+- Két elemnek ugyanaz az azonosítója.
+- A nyíl olyan azonosítóra mutat, ami nincs megadva vagy el van írva.
+- A nyíl csoportra mutat a benne lévő elem helyett.
+- A csoport { jele nem a sor végén van, vagy a } nem külön sorban.
+- Hiányzik a szöveget lezáró idézőjel. Ha a szövegben is kell idézőjel, így írd: \\"
+- Kitalált típus, szín vagy tulajdonság, ami nincs a fenti listában.
+- Más nyelv (például Mermaid vagy PlantUML) jelölései.
+
+Ha megértetted, ne írj még kódot, csak kérdezd meg, miről szóljon az ábra.
+`;
 
   const ANSWER = 'A válaszod egyetlen kódblokk legyen a teljes ábrakóddal, magyarázat nélkül.';
 
@@ -171,5 +201,5 @@ veg = vég "Vége"
 start -> lepes1 -> veg
 `;
 
-  Object.assign(FA, { SPEC, aiPrompt, EXAMPLES, BLANK });
+  Object.assign(FA, { SPEC, GUIDE, aiPrompt, EXAMPLES, BLANK });
 })();

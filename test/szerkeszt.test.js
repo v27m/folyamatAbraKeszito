@@ -75,3 +75,11 @@ test('cím és irány', () => {
   assert.match(E.setMeta(CODE, 'irány', 'jobbra'), /^cím: T\nirány: jobbra\n/);
   assert.match(E.setMeta('a -> b', 'cím', 'X'), /^cím: X\na -> b/);
 });
+
+test('mellé rögzített elem: a gazda törlésekor és rendezéskor elengedi', () => {
+  const code = 'a = lépés "A"\nb = lépés "B" mellett:a,200,0\na -> b\n';
+  assert.deepEqual(FA.parse(code).problems, []);
+  assert.equal(E.clearPositions(code), code.replace(' mellett:a,200,0', ''));
+  assert.equal(E.removeNodes(code, ['a']), 'b = lépés "B"\n');
+  assert.equal(FA.parse('a = lépés "A" mellett:b,1,1\nb = lépés "B" mellett:a,1,1\nc = lépés "C" mellett:x,1,1').problems.length, 3);
+});

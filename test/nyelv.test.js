@@ -9,7 +9,7 @@ test('a példák és az AI-leírás példája hibátlanul lefordulnak', () => {
 });
 
 test('az AI-leírás minden típust, színt és tulajdonságot említ', () => {
-  for (const w of [...Object.keys(FA.TYPES), ...Object.keys(FA.COLORS), ...Object.keys(FA.PROPS)]) assert.ok(FA.SPEC.includes(w), w);
+  for (const w of [...Object.keys(FA.TYPES), ...Object.keys(FA.COLORS), ...Object.keys(FA.PROPS)]) assert.ok(FA.SPEC.includes(w) && FA.GUIDE.includes(w), w);
 });
 
 test('elem, tulajdonság, sortörés, megjegyzés', () => {

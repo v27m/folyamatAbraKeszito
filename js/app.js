@@ -66,7 +66,7 @@
     if (document.activeElement !== $('title')) $('title').value = S.doc.meta.title;
     $('undo').disabled = !S.undo.length;
     $('redo').disabled = !S.redo.length;
-    $('tidy').disabled = !S.doc.nodes.some((n) => n.props['hely']);
+    $('tidy').disabled = !S.doc.nodes.some((n) => n.props['hely'] || n.beside);
     $('empty').hidden = S.doc.nodes.length > 0;
     for (const b of document.querySelectorAll('[data-dir]')) b.setAttribute('aria-pressed', b.dataset.dir === S.doc.meta.dir);
     try { localStorage.setItem(STORE, code); } catch (_) { /* privát mód: nem baj */ }
@@ -223,7 +223,7 @@
     const l = (n.x - n.w / 2) * k + x, r = (n.x + n.w / 2) * k + x, t = (n.y - n.h / 2) * k + y, b = (n.y + n.h / 2) * k + y;
     let dx = 0, dy = 0;
     const left = narrow() ? 10 : 130, top = narrow() ? 90 : 20;
-    const open = !inspector.hidden, right = open && !narrow() ? W - PANEL : W - 20;
+    const open = !inspector.hidden, right = open && !narrow() ? W - PANEL - 20 : W - 20;
     const bottom = open && narrow() ? inspector.offsetTop - 14 : H - 70;
     if (l < left) dx = left + 20 - l; else if (r > right) dx = right - 20 - r;
     if (t < top) dy = top + 10 - t; else if (b > bottom) dy = bottom - 10 - b;
@@ -284,7 +284,7 @@
     if (n && !inlineBox) {
       for (const [side, dx, dy] of [['t', 0, -1], ['r', 1, 0], ['b', 0, 1], ['l', -1, 0]]) {
         const x = n.x + dx * (n.w / 2 + px(20)), y = n.y + dy * (n.h / 2 + px(20));
-        out += `<g class="handle" data-handle="${side}" data-of="${esc(target)}"><title>Kattints új lépéshez, vagy húzd rá egy másik elemre</title><circle cx="${x}" cy="${y}" r="${px(16)}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${px(8.5)}"/><path d="M${x - px(4)},${y}h${px(8)}M${x},${y - px(4)}v${px(8)}" stroke-width="${px(1.8)}"/></g>`;
+        out += `<g class="handle" data-handle="${side}" data-of="${esc(target)}"><title>Kattints: új lépés erre az oldalra. Vagy húzd rá egy másik elemre, és összeköti őket.</title><circle cx="${x}" cy="${y}" r="${px(16)}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${px(8.5)}"/><path d="M${x - px(4)},${y}h${px(8)}M${x},${y - px(4)}v${px(8)}" stroke-width="${px(1.8)}"/></g>`;
       }
     }
     overlay.innerHTML = out + extra;
@@ -347,6 +347,21 @@
     if (act.kind === 'pan') canvas.classList.add('pan');
   }
 
+  // A húzott elemmel együtt mozog-e (ő maga vagy a gazdája van a húzottak között)?
+  function follows(node, moving) {
+    for (let n = node; n; n = n.beside && S.lay.nodes.get(n.beside.id).node) if (moving.has(n.id)) return true;
+    return false;
+  }
+  // Milyen tulajdonság kell ahhoz, hogy az elem ide kerüljön? null: magától odakerül a gazdájával.
+  function placeAt(id, x, y, moving) {
+    const { node } = S.lay.nodes.get(id);
+    if (!node.beside || node.props['hely']) return { props: { 'hely': `${Math.round(x)},${Math.round(y)}` } };
+    const a = S.lay.nodes.get(node.beside.id);
+    if (follows(a.node, moving)) return null;
+    const beside = { id: a.node.id, dx: Math.round(x - a.x), dy: Math.round(y - a.y) };
+    return { props: { 'mellett': `${beside.id},${beside.dx},${beside.dy}` }, beside };
+  }
+
   function startDrag(ids, lead) {
     act.kind = 'drag';
     act.from = new Map(ids.map((id) => { const n = S.lay.nodes.get(id); return [id, { x: n.x, y: n.y }]; }));
@@ -398,7 +413,7 @@
         const snap = (axis, at) => {
           let best = null;
           for (const n of S.lay.nodes.values()) {
-            if (act.from.has(n.node.id)) continue;
+            if (follows(n.node, act.from)) continue;
             const d = n[axis] - at;
             if (Math.abs(d) < 7 / k && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, n };
           }
@@ -413,9 +428,12 @@
       }
       act.moved = {};
       for (const [id, o] of act.from) {
-        const hely = `${Math.round(o.x + dx)},${Math.round(o.y + dy)}`;
-        S.doc.nodes.find((n) => n.id === id).props['hely'] = hely; // csak előnézet, elengedéskor kerül a kódba
-        act.moved[id] = { props: { 'hely': hely } };
+        const ch = placeAt(id, o.x + dx, o.y + dy, act.from);
+        if (!ch) continue;
+        const n = S.doc.nodes.find((q) => q.id === id); // csak előnézet, elengedéskor kerül a kódba
+        Object.assign(n.props, ch.props);
+        if (ch.beside) n.beside = ch.beside;
+        act.moved[id] = { props: ch.props };
       }
       relayout();
     } else if (act.kind === 'link') {
@@ -485,7 +503,7 @@
       setTimeout(() => { inspector.style.pointerEvents = ''; }, 420);
     }
     lastTap = { at: ev.timeStamp, x: ev.clientX, y: ev.clientY, on: /node|edge|group|title/.test(on.type) && !shift ? on : null };
-    if (on.type === 'handle') return create('lépés', { after: on.id });
+    if (on.type === 'handle') return create('lépés', { after: on.id, side: on.side });
     if (on.type === 'node') {
       if (shift) { const s = new Set(S.nodes); if (!s.delete(on.id)) s.add(on.id); return select({ nodes: [...s] }); }
       select({ nodes: [on.id] });
@@ -576,14 +594,59 @@
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const FRESH = { 'lépés': 'Új lépés', 'döntés': 'Kérdés?', 'kezdet': 'Kezdés', 'vég': 'Vége', 'kör': 'A' };
 
-  function create(type, { after = null, at = null } = {}) {
-    const props = at ? { 'hely': `${Math.round(at.x)},${Math.round(at.y)}` } : {};
-    const { code, id } = E.addNode(S.code, { type, text: FRESH[type] || cap(type), props, after });
+  // `side`: az `after` elem melyik oldalára kerüljön (t, r, b, l); alapból a haladás irányába.
+  function create(type, { after = null, at = null, side = null } = {}) {
+    const across = S.doc.meta.dir === 'jobbra';
+    if (after && !at && !side) side = across ? 'r' : 'b';
+    const near = after && S.lay.nodes.get(after);
+    const props = !at ? {} : near ? { 'mellett': `${after},${Math.round(at.x - near.x)},${Math.round(at.y - near.y)}` } : { 'hely': `${Math.round(at.x)},${Math.round(at.y)}` };
+    const reverse = side === (across ? 'l' : 't'); // a folyamatban előtte álló elem: onnan jön a nyíl
+    let { code, id } = E.addNode(S.code, { type, text: FRESH[type] || cap(type), props, after, reverse });
     const first = !S.doc.nodes.length;
+    if (side) {
+      const spot = beside(code, id, after, side);
+      if (spot) code = E.setNodes(code, { [id]: { props: { 'mellett': `${after},${Math.round(spot.dx)},${Math.round(spot.dy)}` } } });
+    }
     setCode(code, { fit: first });
+    if (near) { // az újrarendezés közben az az elem, amire kattintottál, maradjon egy helyben
+      const now = S.lay.nodes.get(after), { x, y, k } = S.view;
+      setView(x + (near.x - now.x) * k, y + (near.y - now.y) * k, k);
+    }
     select({ nodes: [id] });
     reveal(id);
     editInline({ type: 'node', id });
+  }
+
+  // Hova kerüljön az új elem, hogy tényleg a kért oldalon legyen? null: az automatikus hely jó.
+  function beside(code, id, anchorId, side) {
+    let lay = FA.layout(FA.parse(code), measure);
+    let a = lay.nodes.get(anchorId), n = lay.nodes.get(id);
+    const [dx, dy] = { t: [0, -1], r: [1, 0], b: [0, 1], l: [-1, 0] }[side];
+    const flow = dx ? S.doc.meta.dir === 'jobbra' : S.doc.meta.dir === 'le';
+    const ahead = dx ? (n.x - a.x) * dx - (a.w + n.w) / 2 : (n.y - a.y) * dy - (a.h + n.h) / 2;
+    if (flow && ahead > 0 && !a.node.props['hely'] && !a.node.beside) return null;
+
+    // innentől úgy nézzük, hogy az új elem nem foglal helyet a többi között
+    lay = FA.layout(FA.parse(E.setNodes(code, { [id]: { props: { 'mellett': `${anchorId},0,0` } } })), measure);
+    a = lay.nodes.get(anchorId);
+    n = lay.nodes.get(id);
+
+    const taken = [...lay.nodes.values()].filter((o) => o !== n).map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h }));
+    for (const f of lay.groups) {
+      if (f.group.index !== a.node.group && !f.group.nodes.includes(anchorId) && !(a.x > f.x && a.x < f.x + f.w && a.y > f.y && a.y < f.y + f.h)) {
+        taken.push({ x: f.x + f.w / 2, y: f.y + f.h / 2, w: f.w, h: f.h });
+      }
+    }
+    const free = (x, y) => taken.every((o) => Math.abs(o.x - x) >= (o.w + n.w) / 2 + 24 || Math.abs(o.y - y) >= (o.h + n.h) / 2 + 24);
+    const gap = 64, base = dx ? (a.w + n.w) / 2 + gap : (a.h + n.h) / 2 + gap;
+    let best = null;
+    for (let out = 0; out <= 30; out++) for (let off = -12; off <= 12; off++) {
+      const far = base + out * 30, aside = off * 30;
+      const x = a.x + (dx ? dx * far : aside), y = a.y + (dy ? dy * far : aside);
+      const cost = out + Math.abs(off) + (off < 0 ? 0.1 : 0);
+      if ((!best || cost < best.cost) && free(x, y)) best = { dx: x - a.x, dy: y - a.y, cost };
+    }
+    return best || { dx: dx * base, dy: dy * base };
   }
 
   function removeSelection() {
@@ -671,7 +734,7 @@
       const d = ev.shiftKey ? 1 : 10;
       const [dx, dy] = { ArrowUp: [0, -d], ArrowDown: [0, d], ArrowLeft: [-d, 0], ArrowRight: [d, 0] }[ev.key];
       const ch = {};
-      for (const id of S.nodes) { const n = S.lay.nodes.get(id); ch[id] = { props: { 'hely': `${n.x + dx},${n.y + dy}` } }; }
+      for (const id of S.nodes) { const n = S.lay.nodes.get(id), c = placeAt(id, n.x + dx, n.y + dy, S.nodes); if (c) ch[id] = { props: c.props }; }
       setCode(E.setNodes(S.code, ch), { merge: 'nudge' });
     }
   });
@@ -709,7 +772,7 @@
         `<div class="field">Szín${seg('paint', [['szín', 'Kitöltés'], ['keret', 'Keret'], ['betűszín', 'Betű']], S.paint)}${swatches(common(nodes, (n) => n.props[S.paint]), S.paint === 'szín' ? 'fill' : 'line')}</div>` +
         `<div class="field">Méret${seg('size', [['kicsi', 'Kicsi'], ['', 'Normál'], ['nagy', 'Nagy']], common(nodes, (n) => (n.props['méret'] === 'normál' ? '' : n.props['méret'] || '')))}</div>` +
         (groups.length ? `<label>Csoport<select data-pick="group">${group === undefined ? '<option value="?" selected>Vegyes</option>' : ''}<option value=""${group === null ? ' selected' : ''}>Nincs</option>${groups.map((g) => `<option value="${g.index}"${group === g.index ? ' selected' : ''}>${esc(g.text || 'Névtelen csoport')}</option>`).join('')}</select></label>` : '') +
-        `<div class="row"><button data-do="wrap">Új csoportba</button>${nodes.some((n) => n.props['hely']) ? '<button data-do="unpin" title="Visszateszi oda, ahova a program rendezné">Magától álljon be</button>' : ''}<button class="danger" data-do="delete">Törlés</button></div>`;
+        `<div class="row"><button data-do="wrap">Új csoportba</button>${nodes.some((n) => n.props['hely'] || n.beside) ? '<button data-do="unpin" title="Visszateszi oda, ahova a program rendezné">Magától álljon be</button>' : ''}<button class="danger" data-do="delete">Törlés</button></div>`;
     } else if (edge) {
       out = `<h2>Nyíl</h2><label>Felirat<input type="text" data-live="text" value="${esc(edge.text.replace(/\n/g, ' '))}" placeholder="pl. igen"></label>` +
         `<div class="field">Vonal${seg('line', [['', 'Sima'], ['szaggatott', 'Szaggatott'], ['vastag', 'Vastag']], edge.props['vonal'] === 'sima' ? '' : edge.props['vonal'] || '')}</div>` +
@@ -746,7 +809,7 @@
     }
     switch (b.dataset.do) {
       case 'delete': return removeSelection();
-      case 'unpin': return change({ props: { 'hely': null } });
+      case 'unpin': return change({ props: { 'hely': null, 'mellett': null } });
       case 'flip': {
         const e = S.doc.edges.find((x) => x.key === S.edge);
         setCode(E.setEdge(S.code, S.edge, { flip: true }));
@@ -849,7 +912,7 @@
     const t = document.createElement('textarea');
     t.value = text;
     t.style.cssText = 'position:fixed;opacity:0';
-    (document.querySelector('dialog[open]') || document.body).append(t);
+    ((document.activeElement && document.activeElement.closest('dialog')) || document.body).append(t);
     t.select();
     const ok = document.execCommand('copy');
     t.remove();
@@ -927,6 +990,14 @@
     $('aiCopy').textContent = ok ? 'Másolva, illeszd be az AI-nak' : 'A böngésző nem engedte a másolást';
     setTimeout(() => { $('aiCopy').textContent = 'Kérés másolása'; }, 3500);
   };
+  $('guideText').value = FA.GUIDE;
+  for (const b of document.querySelectorAll('[data-guide]')) b.onclick = () => { $('guideDialog').showModal(); $('guideText').scrollTop = 0; $('guideCopy').focus(); };
+  $('guideCopy').onclick = async () => {
+    const ok = await copyText(FA.GUIDE);
+    if (!ok) $('guideText').select(); // kézzel, Ctrl+C-vel még másolható
+    $('guideCopy').textContent = ok ? 'Másolva, illeszd be az AI-nak' : 'Kijelöltem, nyomj Ctrl+C-t';
+    setTimeout(() => { $('guideCopy').textContent = 'Teljes leírás másolása'; }, 3500);
+  };
   $('aiDraw').onclick = () => {
     const reply = $('aiReply').value;
     if (!reply.trim()) return $('aiReply').focus();
@@ -942,7 +1013,7 @@
 <li>Kattints egy elemre, nyílra vagy csoportra: jobb oldalt átírhatod, átszínezheted, törölheted.</li>
 <li>Dupla kattintás: szöveg átírása helyben.</li>
 <li>Húzással bármit arrébb tehetsz, a nyilak követik.</li>
-<li>Az elem körüli + gombra kattintva új lépés jön utána. Ha a + jelet egy másik elemre húzod, összeköti őket.</li>
+<li>Az elem körüli + gombok arra az oldalra tesznek új lépést, amelyiken vannak. Ha a + jelet egy másik elemre húzod, összeköti őket.</li>
 <li>A bal oldali sablonból kattintással vagy húzással jön új elem.</li>
 <li>Shift + kattintás vagy Shift + húzás: több elem kijelölése.</li>
 <li>Üres rész húzása: mozgatás. Ctrl + görgő: nagyítás.</li>
@@ -968,7 +1039,7 @@ jo -> start "nem" vonal:szaggatott</pre>
 méret:kicsi | normál | nagy
 vonal:sima | szaggatott | vastag</pre>
 <p>Színek: ${Object.keys(FA.COLORS).join(', ')}, vagy bármilyen színkód.</p>
-<p>A <code>hely:120,80</code> magától kerül a kódba, amikor elhúzol egy elemet. A „Rendezés” gomb mindet törli.</p>
+<p>A <code>hely:120,80</code> magától kerül a kódba, amikor elhúzol egy elemet. A <code>mellett:elem,180,0</code> egy másik elem oldalára tett elemet jelöl, ezek együtt mozognak. A „Rendezés” gomb mindkettőt törli.</p>
 <h3>Csoport</h3><pre>csoport raktar "Raktár" szín:zöld {
   csomagol = lépés "Csomagolás"
 }</pre>
