@@ -52,11 +52,6 @@ csomagol -> kesz
 
 Az elrendezést a program végzi. A `hely:` akkor kerül a kódba, amikor kézzel elhúzol egy elemet, a `mellett:` pedig akkor, amikor egy + gombbal egy másik elem oldalára teszel újat (ilyenkor együtt mozognak).
 
-## Közzététel GitHub Pagesen
-
-A repó **Settings → Pages** oldalán: *Source: Deploy from a branch*, *Branch: main*, mappa: */ (root)*, majd *Save*. Egy-két perc múlva él az oldal. (Ingyenes GitHub-csomagban ehhez a repónak nyilvánosnak kell lennie.)
-
-Kipróbálni enélkül is lehet: töltsd le a repót, és nyisd meg az `index.html` fájlt.
 
 ## Felépítés
 
