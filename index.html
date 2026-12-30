@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Folyamatábra-készítő</title>
+<meta name="claude:search" content="Folyamatábra-készítő: bal oldalt saját leírónyelvű kód, jobb oldalt az ebből automatikusan elrendezett folyamatábra. Az elemek kattintással szerkeszthetők, húzhatók, összeköthetők, és a kód is követi a változást. AI-val generált kód beillesztésére készült. Flowchart / diagram-as-code szerkesztő.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Folyamatábra kódból vagy kattintgatva: írd le, vagy írasd meg egy AI-val, aztán igazítsd kézzel.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b7d69'/%3E%3Cpath d='M16 5l10 11-10 11L6 16z' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/stilus.css">
+</head>
+<body data-view="abra">
+
+<header class="top">
+  <input id="title" class="title" type="text" placeholder="Névtelen ábra" aria-label="Az ábra címe" spellcheck="false" autocomplete="off">
+  <div class="pair">
+    <button id="undo" class="icon" title="Visszavonás (Ctrl+Z)" aria-label="Visszavonás"><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3.5 8H12a4.5 4.5 0 010 9H8"/></svg></button>
+    <button id="redo" class="icon" title="Mégis (Ctrl+Y)" aria-label="Mégis"><svg viewBox="0 0 20 20"><path d="M13 4l4 4-4 4M16.5 8H8a4.5 4.5 0 000 9h4"/></svg></button>
+  </div>
+  <div class="switch" role="group" aria-label="Nézet">
+    <button data-view="kod">Kód</button><button data-view="abra">Ábra</button>
+  </div>
+  <span class="grow"></span>
+  <button id="help" class="plain">Súgó</button>
+  <div class="menu"><button class="plain" aria-haspopup="true" aria-expanded="false">Új</button><div class="pop" id="newMenu"></div></div>
+  <div class="menu"><button class="plain" aria-haspopup="true" aria-expanded="false">Mentés</button><div class="pop" id="saveMenu">
+    <button data-save="png">Kép letöltése (PNG)</button>
+    <button data-save="copy">Kép másolása a vágólapra</button>
+    <button data-save="svg">Nagyítható kép letöltése (SVG)</button>
+    <hr>
+    <button data-save="code">Kód mentése fájlba (.abra)</button>
+    <button data-save="link">Megosztó link másolása</button>
+  </div></div>
+  <button id="ai" class="main"><span class="wide">Készítés </span>AI-val</button>
+</header>
+
+<main>
+  <section class="code" aria-label="Ábrakód">
+    <div class="editor" id="editor">
+      <div class="sheet">
+        <pre id="paint" aria-hidden="true"></pre>
+        <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Az ábra kódja"></textarea>
+      </div>
+    </div>
+    <div class="status" id="status" aria-live="polite"></div>
+  </section>
+  <div class="split" id="split" role="separator" aria-orientation="vertical" title="Húzd az átméretezéshez"></div>
+
+  <section class="board" id="board" tabindex="0" aria-label="Folyamatábra. Kattints egy elemre a szerkesztéshez.">
+    <svg id="canvas"><g id="world"><g id="drawing"></g><g id="overlay"></g></g></svg>
+    <div class="stencil" id="stencil" role="toolbar" aria-label="Új elem hozzáadása"></div>
+    <aside class="inspector" id="inspector" hidden aria-label="A kijelölt elem tulajdonságai"></aside>
+    <div class="tools left">
+      <div class="seg" role="group" aria-label="Az ábra iránya">
+        <button data-dir="le" title="Fentről lefelé">↓ Lefelé</button><button data-dir="jobbra" title="Balról jobbra">→ Jobbra</button>
+      </div>
+      <button id="tidy" title="Eldobja a kézzel beállított helyeket, és újrarendezi az ábrát">Rendezés</button>
+    </div>
+    <div class="tools right">
+      <button id="zoomOut" aria-label="Kicsinyítés">−</button><button id="zoomFit" title="Az egész ábra látszódjon">100%</button><button id="zoomIn" aria-label="Nagyítás">+</button>
+    </div>
+    <p class="empty" id="empty" hidden>Még üres az ábra. Kattints bal oldalt egy alakzatra, vagy kérj egyet az AI-tól.</p>
+  </section>
+</main>
+
+<div id="toast" role="status"></div>
+<input type="file" id="file" accept=".abra,.txt,.md,text/plain" hidden>
+
+<dialog id="aiDialog" aria-labelledby="aiTitle">
+  <form method="dialog"><button class="close" aria-label="Bezárás">×</button></form>
+  <h2 id="aiTitle">Készítés AI-val</h2>
+  <div class="steps">
+    <section>
+      <h3>1. Mondd el, mit szeretnél</h3>
+      <div class="seg" role="group" aria-label="Mit csináljon az AI?"><button data-mode="new">Új ábrát</button><button data-mode="edit">A mostani módosítását</button></div>
+      <textarea id="aiTask" rows="5"></textarea>
+      <button id="aiCopy" class="main">Kérés másolása</button>
+      <p class="hint">A másolt szöveg a nyelv leírását is tartalmazza, így bármelyik AI érteni fogja (Claude, ChatGPT, Gemini…). Illeszd be neki egy új beszélgetésbe.</p>
+    </section>
+    <section>
+      <h3>2. Másold ide, amit válaszolt</h3>
+      <textarea id="aiReply" rows="5" class="mono" spellcheck="false" placeholder="Jöhet a teljes válasz, a kódot kiveszem belőle."></textarea>
+      <button id="aiDraw" class="main">Kirajzolom</button>
+      <p class="hint">A mostani ábra helyére kerül. Ha mégsem jó, a visszavonás gombbal visszakapod.</p>
+    </section>
+  </div>
+</dialog>
+
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <form method="dialog"><button class="close" aria-label="Bezárás">×</button></form>
+  <h2 id="helpTitle">Súgó</h2>
+  <div id="helpBody"></div>
+</dialog>
+
+<script src="vendor/dagre.min.js"></script>
+<script src="vendor/betutipusok.js"></script>
+<script src="js/nyelv.js"></script>
+<script src="js/szerkeszt.js"></script>
+<script src="js/elrendezes.js"></script>
+<script src="js/rajz.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

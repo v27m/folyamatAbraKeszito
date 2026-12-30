@@ -1,0 +1,6 @@
+{
+  "name": "folyamatabra-keszito",
+  "private": true,
+  "description": "Folyamatábra-készítő saját leírónyelvvel. Futtatásához nem kell semmit telepíteni, ez a fájl csak a tesztekhez van.",
+  "scripts": { "test": "node --test" }
+}
